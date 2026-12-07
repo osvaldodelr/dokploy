@@ -676,7 +676,7 @@ const getDeploymentsByType = async (
 		where: eq(deployments[`${type}Id`], id),
 		orderBy: desc(deployments.createdAt),
 		with: {
-			rollback: { columns: { fullContext: false } },
+			rollback: { columns: { fullContext: false, composeSnapshot: false } },
 		},
 	});
 	return deploymentList;

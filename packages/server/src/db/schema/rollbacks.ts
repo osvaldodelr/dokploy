@@ -10,6 +10,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { deployments } from "./deployment";
+import { encryptedText } from "./utils";
 
 export const rollbacks = pgTable("rollback", {
 	rollbackId: text("rollbackId")
@@ -36,6 +37,9 @@ export const rollbacks = pgTable("rollback", {
 			registry?: Registry | null;
 		}
 	>(),
+	composeImages: jsonb("composeImages").$type<Record<string, string>>(),
+	// The resolved compose config holds interpolated secrets, so it is stored encrypted.
+	composeSnapshot: encryptedText("composeSnapshot"),
 });
 
 export type Rollback = typeof rollbacks.$inferSelect;
@@ -47,9 +51,11 @@ export const rollbacksRelations = relations(rollbacks, ({ one }) => ({
 	}),
 }));
 
-export const createRollbackSchema = createInsertSchema(rollbacks).extend({
-	appName: z.string().min(1),
-});
+export const createRollbackSchema = createInsertSchema(rollbacks)
+	.omit({ composeImages: true, composeSnapshot: true })
+	.extend({
+		appName: z.string().min(1),
+	});
 
 export const updateRollbackSchema = createRollbackSchema.extend({
 	rollbackId: z.string().min(1),

@@ -168,8 +168,8 @@ export const ShowDeployments = ({
 					{(type === "application" || type === "compose") && (
 						<CancelQueues id={id} type={type} />
 					)}
-					{type === "application" && (
-						<ShowRollbackSettings applicationId={id}>
+					{(type === "application" || type === "compose") && (
+						<ShowRollbackSettings id={id} type={type}>
 							<Button variant="outline">
 								Configure Rollbacks <Settings className="size-4" />
 							</Button>
@@ -451,7 +451,7 @@ export const ShowDeployments = ({
 
 											{deployment?.rollback &&
 												deployment.status === "done" &&
-												type === "application" && (
+												(type === "application" || type === "compose") && (
 													<DialogAction
 														title="Rollback to this deployment"
 														description={
@@ -465,6 +465,15 @@ export const ShowDeployments = ({
 																	pulled from the registry. Your application
 																	should be running shortly.
 																</AlertBlock>
+																{type === "compose" && (
+																	<AlertBlock
+																		type="warning"
+																		className="text-sm"
+																	>
+																		Changed services are recreated. Volumes and
+																		databases are not rolled back.
+																	</AlertBlock>
+																)}
 															</div>
 														}
 														type="default"
