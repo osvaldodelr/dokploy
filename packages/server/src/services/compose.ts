@@ -39,6 +39,7 @@ import { cloneGitlabRepository } from "@dokploy/server/utils/providers/gitlab";
 import { getCreateComposeFileCommand } from "@dokploy/server/utils/providers/raw";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
+import { quote } from "shell-quote";
 import type { z } from "zod";
 import { getDokployUrl } from "./admin";
 import {
@@ -55,6 +56,7 @@ import {
 	assertComposeCommandAllowed,
 	enforceComposeResourceLimits,
 } from "./resource-limit-profile";
+import { createComposeRollback } from "./rollbacks";
 
 export type Compose = typeof compose.$inferSelect;
 
@@ -252,6 +254,25 @@ const runWithComposeLimits = async (
 	return enforceComposeResourceLimits(compose);
 };
 
+// The containers are already running at this point, so a failure to store the
+// rollback images is reported in the log instead of failing the deployment.
+const storeComposeRollback = async (
+	compose: Awaited<ReturnType<typeof findComposeById>>,
+	deployment: { deploymentId: string; logPath: string },
+) => {
+	try {
+		await createComposeRollback(compose, deployment);
+	} catch (error) {
+		console.error(error);
+		const message = `⚠️ Rollback images could not be stored: ${error instanceof Error ? error.message : String(error)}`;
+		const command = `echo ${quote([message])} >> ${quote([deployment.logPath])}`;
+		await (compose.serverId
+			? execAsyncRemote(compose.serverId, command)
+			: execAsync(command)
+		).catch(() => {});
+	}
+};
+
 export const deployCompose = async ({
 	composeId,
 	titleLog = "Manual deployment",
@@ -340,6 +361,8 @@ export const deployCompose = async ({
 				: execAsync(commandWithLog),
 		);
 		await appendDeploymentLog(deployment, compose.serverId, applied);
+
+		await storeComposeRollback(compose, deployment);
 
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
@@ -467,6 +490,8 @@ export const rebuildCompose = async ({
 				: execAsync(commandWithLog),
 		);
 		await appendDeploymentLog(deployment, compose.serverId, applied);
+
+		await storeComposeRollback(compose, deployment);
 
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {

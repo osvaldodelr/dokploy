@@ -15,13 +15,15 @@ export const rollbackRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const rb = await findRollbackById(input.rollbackId);
-				const serviceId = rb.deployment.applicationId;
+				const serviceId =
+					rb.deployment.applicationId ?? rb.deployment.composeId;
 				if (serviceId) {
 					await checkServicePermissionAndAccess(ctx, serviceId, {
 						deployment: ["create"],
 					});
 				}
-				const result = await removeRollbackById(input.rollbackId);
+				const { composeSnapshot: _composeSnapshot, ...result } =
+					await removeRollbackById(input.rollbackId);
 				await audit(ctx, {
 					action: "delete",
 					resourceType: "deployment",
@@ -44,7 +46,8 @@ export const rollbackRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const rb = await findRollbackById(input.rollbackId);
-				const serviceId = rb.deployment.applicationId;
+				const serviceId =
+					rb.deployment.applicationId ?? rb.deployment.composeId;
 				if (serviceId) {
 					await checkServicePermissionAndAccess(ctx, serviceId, {
 						deployment: ["create"],

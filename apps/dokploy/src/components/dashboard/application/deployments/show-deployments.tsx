@@ -177,7 +177,7 @@ export const ShowDeployments = ({
 			canDeploy &&
 			!!deployment.rollback &&
 			deployment.status === "done" &&
-			type === "application";
+			(type === "application" || type === "compose");
 		const canKill =
 			canCancel && !!deployment.pid && deployment.status === "running";
 
@@ -238,7 +238,11 @@ export const ShowDeployments = ({
 						{canRollback && (
 							<DialogAction
 								title="Rollback to this deployment?"
-								description="The image is pulled from the registry and the application restarts with it."
+								description={
+									type === "compose"
+										? "The images are pulled from the registry and changed services are recreated. Volumes and databases are not rolled back."
+										: "The image is pulled from the registry and the application restarts with it."
+								}
 								onClick={async () => {
 									await rollback({
 										rollbackId: deployment.rollback.rollbackId,
@@ -326,8 +330,8 @@ export const ShowDeployments = ({
 							</DropdownMenuItem>
 						</RefreshToken>
 					)}
-					{type === "application" && canEditService && (
-						<ShowRollbackSettings applicationId={id}>
+					{(type === "application" || type === "compose") && canEditService && (
+						<ShowRollbackSettings id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
 								Rollback settings
 							</DropdownMenuItem>

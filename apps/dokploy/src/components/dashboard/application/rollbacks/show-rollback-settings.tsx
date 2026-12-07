@@ -8,6 +8,7 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
+	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -52,52 +53,61 @@ const formSchema = z
 type FormValues = z.infer<typeof formSchema>;
 
 interface Props {
-	applicationId: string;
+	id: string;
+	type: "application" | "compose";
 	children?: React.ReactNode;
 }
 
-export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
+export const ShowRollbackSettings = ({ id, type, children }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
-	const { data: application, refetch } = api.application.one.useQuery(
-		{
-			applicationId,
-		},
-		{
-			enabled: !!applicationId,
-		},
+	const applicationQuery = api.application.one.useQuery(
+		{ applicationId: id },
+		{ enabled: !!id && type === "application" },
 	);
+	const composeQuery = api.compose.one.useQuery(
+		{ composeId: id },
+		{ enabled: !!id && type === "compose" },
+	);
+	const { data: service, refetch } =
+		type === "application" ? applicationQuery : composeQuery;
 
-	const { mutateAsync: updateApplication, isPending } =
+	const { mutateAsync: updateApplication, isPending: isUpdatingApplication } =
 		api.application.update.useMutation();
+	const { mutateAsync: updateCompose, isPending: isUpdatingCompose } =
+		api.compose.update.useMutation();
+	const isPending = isUpdatingApplication || isUpdatingCompose;
 
 	const { data: registries } = api.registry.all.useQuery();
 
 	const form = useForm<FormValues>({
 		resolver: zodResolver(formSchema),
 		defaultValues: {
-			rollbackActive: application?.rollbackActive ?? false,
-			rollbackRegistryId: application?.rollbackRegistryId || "",
+			rollbackActive: service?.rollbackActive ?? false,
+			rollbackRegistryId: service?.rollbackRegistryId || "",
 		},
 	});
 
 	useEffect(() => {
-		if (application) {
+		if (service) {
 			form.reset({
-				rollbackActive: application.rollbackActive ?? false,
-				rollbackRegistryId: application.rollbackRegistryId || "",
+				rollbackActive: service.rollbackActive ?? false,
+				rollbackRegistryId: service.rollbackRegistryId || "",
 			});
 		}
-	}, [application, form]);
+	}, [service, form]);
 
 	const onSubmit = async (data: FormValues) => {
-		await updateApplication({
-			applicationId,
+		const settings = {
 			rollbackActive: data.rollbackActive,
 			rollbackRegistryId:
 				data.rollbackRegistryId === "none" || !data.rollbackRegistryId
 					? null
 					: data.rollbackRegistryId,
-		})
+		};
+		await (type === "application"
+			? updateApplication({ applicationId: id, ...settings })
+			: updateCompose({ composeId: id, ...settings })
+		)
 			.then(() => {
 				toast.success("Rollback settings updated");
 				setIsOpen(false);
@@ -114,6 +124,13 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
 					<DialogTitle>Rollback settings</DialogTitle>
+					{type === "compose" && (
+						<DialogDescription>
+							{composeQuery.data?.composeType === "stack"
+								? "Rollbacks are only available for Docker Compose, not for stacks."
+								: "Only services with a build section are stored. Volumes and databases are not rolled back."}
+						</DialogDescription>
+					)}
 				</DialogHeader>
 				<Form {...form}>
 					<form

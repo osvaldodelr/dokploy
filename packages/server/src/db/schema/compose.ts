@@ -22,6 +22,7 @@ import { github } from "./github";
 import { gitlab } from "./gitlab";
 import { mounts } from "./mount";
 import { patch } from "./patch";
+import { registry } from "./registry";
 import { schedules } from "./schedule";
 import { server } from "./server";
 import { applicationStatus, triggerType } from "./shared";
@@ -105,6 +106,11 @@ export const compose = pgTable("compose", {
 		.notNull()
 		.default(false),
 	pullImages: boolean("pullImages").notNull().default(false),
+	rollbackActive: boolean("rollbackActive").notNull().default(false),
+	rollbackRegistryId: text("rollbackRegistryId").references(
+		() => registry.registryId,
+		{ onDelete: "set null" },
+	),
 	triggerType: triggerType("triggerType").default("push"),
 	triggerTags: text("triggerTags").array(),
 	composeStatus: applicationStatus("composeStatus").notNull().default("idle"),
@@ -188,6 +194,11 @@ export const composeRelations = relations(compose, ({ one, many }) => ({
 	server: one(server, {
 		fields: [compose.serverId],
 		references: [server.serverId],
+	}),
+	rollbackRegistry: one(registry, {
+		fields: [compose.rollbackRegistryId],
+		references: [registry.registryId],
+		relationName: "composeRollbackRegistry",
 	}),
 	backups: many(backups),
 	schedules: many(schedules),
