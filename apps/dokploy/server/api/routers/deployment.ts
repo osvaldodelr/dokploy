@@ -219,7 +219,7 @@ export const deploymentRouter = createTRPCRouter({
 				where: eq(deployments[`${input.type}Id`], input.id),
 				orderBy: desc(deployments.createdAt),
 				with: {
-					rollback: { columns: { fullContext: false } },
+					rollback: { columns: { fullContext: false, composeSnapshot: false } },
 				},
 			});
 			return deploymentsList;
